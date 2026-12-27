@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.phys.Vec3;
 
 final class ModCommands {
     private static final int DEFAULT_RADIUS = 32;
@@ -28,6 +29,8 @@ final class ModCommands {
                 .executes(ctx -> send(ctx, Stats.tpsReport(ctx.getSource().getServer()))));
         dispatcher.register(mobcap());
         dispatcher.register(hud());
+        dispatcher.register(entities());
+        dispatcher.register(golems());
         dispatcher.register(counter());
         dispatcher.register(farm());
         dispatcher.register(help("farmscope"));
@@ -68,6 +71,29 @@ final class ModCommands {
         return root.then(list);
     }
 
+    private static LiteralArgumentBuilder<CommandSourceStack> entities() {
+        return Commands.literal("entities").then(topicHelp("entities"))
+                .executes(ctx -> countEntities(ctx, DEFAULT_RADIUS))
+                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 256))
+                        .executes(ctx -> countEntities(ctx, IntegerArgumentType.getInteger(ctx, "radius"))));
+    }
+
+    private static int countEntities(CommandContext<CommandSourceStack> ctx, int radius) {
+        CommandSourceStack source = ctx.getSource();
+        Vec3 center = source.getPosition();
+        return send(ctx, EntityCensus.count(source.getLevel().getAllEntities(), source.getEntity(),
+                center.x, center.y, center.z, radius).lines(15));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> golems() {
+        return Commands.literal("golems").then(topicHelp("golems"))
+                .executes(ctx -> send(ctx, GolemWatch.report(ctx.getSource().getLevel(), ctx.getSource().getPosition(),
+                        GolemWatch.DEFAULT_RADIUS)))
+                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 128))
+                        .executes(ctx -> send(ctx, GolemWatch.report(ctx.getSource().getLevel(), ctx.getSource().getPosition(),
+                                IntegerArgumentType.getInteger(ctx, "radius")))));
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> hud() {
         return Commands.literal("hud").then(topicHelp("hud"))
                 .then(Commands.literal("bar").executes(ctx -> {
@@ -77,6 +103,10 @@ final class ModCommands {
                 .then(Commands.literal("tab").executes(ctx -> {
                     Hud.set(ctx.getSource().getPlayerOrException(), Hud.Mode.TAB);
                     return say(ctx, "HUD включён в списке игроков (Tab). В одиночной игре список обычно скрыт, там удобнее /hud bar");
+                }))
+                .then(Commands.literal("golems").executes(ctx -> {
+                    Hud.set(ctx.getSource().getPlayerOrException(), Hud.Mode.GOLEMS);
+                    return say(ctx, "Состояние фермы железа показано над хотбаром. Выключить: /hud off");
                 }))
                 .then(Commands.literal("off").executes(ctx -> {
                     Hud.off(ctx.getSource().getPlayerOrException());

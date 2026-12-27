@@ -3,6 +3,7 @@ package dev.farmscope;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
@@ -63,11 +64,18 @@ public class FarmScope {
         FarmTracker.clear();
         HopperCounter.clearAll();
         Hud.clear();
+        GolemWatch.clear();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntityJoin(EntityJoinLevelEvent event) {
-        if (FarmTracker.isIdle() || event.loadedFromDisk() || !(event.getLevel() instanceof ServerLevel level)) {
+        if (event.loadedFromDisk() || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (event.getEntity() instanceof IronGolem golem) {
+            GolemWatch.onSpawn(level, golem);
+        }
+        if (FarmTracker.isIdle()) {
             return;
         }
         if (event.getEntity() instanceof ItemEntity item) {

@@ -9,10 +9,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 /** Per-player live readout, refreshed once per second. */
 final class Hud {
-    enum Mode { BAR, TAB }
+    enum Mode { BAR, TAB, GOLEMS }
 
     private static final Map<UUID, Mode> PLAYERS = new HashMap<>();
     private static int ticks;
@@ -41,6 +42,13 @@ final class Hud {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Mode mode = PLAYERS.get(player.getUUID());
             if (mode == null) {
+                continue;
+            }
+            if (mode == Mode.GOLEMS) {
+                if (player.level() instanceof ServerLevel level) {
+                    player.sendOverlayMessage(GolemWatch.brief(level, new Vec3(player.getX(), player.getY(), player.getZ()),
+                            GolemWatch.DEFAULT_RADIUS));
+                }
                 continue;
             }
             String separator = mode == Mode.TAB ? "\n" : "  ";

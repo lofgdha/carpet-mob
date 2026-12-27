@@ -1,5 +1,7 @@
 name: Build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,11 +12,16 @@ jobs:
           java-version: '25'
           distribution: temurin
       - name: Build
-        run: |
-          if [ -f farmscope.zip ]; then unzip -qo farmscope.zip; fi
-          cd "$(dirname "$(find . -name gradlew | head -1)")"
-          bash ./gradlew build
+        run: bash ./gradlew build
       - uses: actions/upload-artifact@v4
         with:
           name: farmscope
-          path: '**/build/libs/*.jar'
+          path: build/libs/*.jar
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --title "FarmScope $VERSION" --notes "Minecraft 26.2, NeoForge"
+          gh release upload "v$VERSION" "build/libs/farmscope-$VERSION.jar" --clobber
